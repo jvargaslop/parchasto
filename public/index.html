@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111318">
+<title>Parchasto · El parche de Pasto</title>
+<meta name="description" content="Conciertos, ferias, teatro y planes en Pasto, por fecha, tipo de plan y cercanía.">
+<meta property="og:title" content="Parchasto · La agenda de Pasto">
+<meta property="og:description" content="Planes en Pasto por fecha y tipo.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head><body>
+<header class="top">
+ <div class="wrap">
+  <div class="brandrow">
+   <a class="brand" href="./" id="home">Parchasto<em>.</em></a>
+   <button class="near" id="near" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>
+    <span>Cerca de mí</span></button>
+  </div>
+  <label class="search">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+   <input id="q" type="search" placeholder="Busca un plan, artista o lugar" aria-label="Buscar planes" enterkeyhint="search">
+  </label>
+ </div>
+ <svg class="galeras" viewBox="0 0 800 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60V44l110-14 70 12 120-32 30 6 34-5 130 33 90-10 110 14 106-18V60z"/></svg>
+</header>
+
+<div id="browse">
+ <div class="filters">
+  <div class="wrap">
+   <button class="filterbtn" id="openF">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    Filtrar por fecha y plan <b id="count" hidden></b></button>
+   <div class="chips" id="quick"></div>
+  </div>
+ </div>
+ <main class="wrap" id="main">
+  <p class="demo" id="demo" hidden>Estás viendo eventos de ejemplo. Conecta Supabase en config.js para publicar los reales.</p>
+  <div class="status"><h1 id="title">Planes en Pasto</h1><span id="total" role="status"></span></div>
+  <div class="active" id="active"></div>
+  <div id="view"></div>
+ </main>
+ <button class="mapbtn" id="mapbtn"></button>
+</div>
+
+<main id="detail" hidden></main>
+
+<nav class="nav" aria-label="Principal">
+ <button data-v="lista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg>Descubrir</button>
+ <button data-v="cal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>Calendario</button>
+ <button id="add" class="pub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Publicar</button>
+ <button data-v="fav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9a4 4 0 0 1 8-1.500A4 4 0 0 1 20 9c0 6-8 11-8 11z"/></svg>Guardados</button>
+</nav>
+
+<dialog id="filterDlg" class="sheet" aria-labelledby="fTitle">
+ <div class="sheethead"><h2 id="fTitle">Filtrar planes</h2><button class="x" data-close aria-label="Cerrar">✕</button></div>
+ <h3>¿Cuándo?</h3><div class="chips wraps" id="fWhen"></div>
+ <div class="row"><label>Desde<input type="date" id="from"></label><label>Hasta<input type="date" id="to"></label></div>
+ <h3>¿Qué tipo de plan?</h3><div class="chips wraps" id="fCats"></div>
+ <label class="check"><input type="checkbox" id="free"> Solo planes gratis</label>
+ <div class="actions"><button class="btn ghost" id="clear">Limpiar</button><button class="btn" data-close id="apply">Ver planes</button></div>
+</dialog>
+
+<dialog id="pubDlg" class="sheet" aria-labelledby="pTitle">
+ <div class="sheethead"><h2 id="pTitle">Publica tu plan</h2><button class="x" data-close aria-label="Cerrar">✕</button></div>
+ <p class="meta">Lo revisamos antes de publicarlo. No necesitas cuenta.</p>
+ <form id="form">
+  <label class="drop" id="drop"><input type="file" id="f_i" accept="image/jpeg,image/png,image/webp">
+   <img id="f_prev" alt="Vista previa del flyer" hidden><span id="f_hint"><b>Sube el flyer</b>JPG, PNG o WebP. Se ve mejor en vertical.</span></label>
+  <label>Nombre del evento<input id="f_n" required minlength="3" maxlength="120"></label>
+  <div class="row"><label>Fecha<input id="f_d" type="date" required></label><label>Hora<input id="f_h" type="time" value="19:00"></label></div>
+  <label>Lugar<select id="f_l"></select></label>
+  <label id="f_ow" hidden>Dirección o nombre del lugar<input id="f_o" maxlength="120"></label>
+  <div class="row"><label>Tipo de plan<select id="f_c"></select></label><label>Precio (0 = gratis)<input id="f_p" type="number" min="0" step="1" value="0"></label></div>
+  <label>Descripción<textarea id="f_s" rows="3" maxlength="600"></textarea></label>
+  <label>Tu contacto (WhatsApp o correo)<input id="f_t" maxlength="120"></label>
+  <p class="msg" id="msg" role="alert"></p>
+  <button class="btn block" id="send">Enviar propuesta</button>
+  <p class="meta">¿Dudas? <a id="wa" target="_blank" rel="noopener">Escríbenos por WhatsApp</a></p>
+ </form>
+</dialog>
+
+<dialog id="zoom" aria-label="Flyer en grande"><button class="x" data-close aria-label="Cerrar">✕</button><img id="zoomImg" alt=""></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="flyer.js"></script>
+<script src="app.js"></script>
+</body></html>

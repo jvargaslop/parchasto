@@ -14,7 +14,7 @@ button.ok{background:#c7ff55;color:#111318}button.no{background:#b3402a}button.x
 </style></head><body><div class="w">
 <img src="logo.png" alt="Parchasto" style="height:64px;display:block"><h1>Admin</h1>
 <div id="login" class="c"><input id="em" type="email" placeholder="correo"><input id="pw" type="password" placeholder="contraseña"><button id="go">Entrar</button><div class="m" id="err"></div></div>
-<div id="panel" style="display:none"><button class="x" id="out">Salir</button><select id="flt"><option value="pending">Pendientes</option><option value="approved">Aprobados</option><option value="rejected">Rechazados</option></select><div id="list"></div></div>
+<div id="panel" style="display:none"><button class="x" id="out">Salir</button><button class="no" id="purge">Eliminar eventos pasados</button><select id="flt"><option value="pending">Pendientes</option><option value="approved">Aprobados</option><option value="rejected">Rechazados</option></select><div id="list"></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
@@ -27,7 +27,7 @@ $("out").onclick=async()=>{await sb.auth.signOut();show()};$("flt").onchange=loa
 async function load(){
  const {data}=await sb.from("events").select("*").eq("status",$("flt").value).order("created_at",{ascending:false});
  $("list").innerHTML=(data||[]).map(e=>{const v=VENUES[e.venue];const la=e.lat??(v?v[0]:""),ln=e.lng??(v?v[1]:"");return `<div class="c" data-id="${e.id}"><b>${esc(e.name)}</b> <span class="st">${esc(e.category)}</span>
-<div class="m">${esc(e.date)} ${esc(e.time||"")} · ${esc(e.venue)} · $${e.price} · ${esc(e.contact||"sin contacto")}</div><div>${esc(e.description||"")}</div>
+<div class="m">${esc(e.date)}${e.end_date?" al "+esc(e.end_date):""} ${esc(e.time||"")} · ${esc(e.venue)} · ${e.price==null?"precio por confirmar":"$"+e.price} · ${esc(e.contact||"sin contacto")}</div><div>${esc(e.description||"")}</div>
 <div class="fl">${e.flyer_url?`<a href="${esc(e.flyer_url)}" target="_blank" rel="noopener"><img src="${esc(e.flyer_url)}" alt="Flyer"></a>`:'<span class="m">Sin flyer</span>'}
 <label class="m">${e.flyer_url?"Cambiar":"Subir"} flyer <input type="file" class="up" accept="image/jpeg,image/png,image/webp"></label></div>
 <input class="la" placeholder="lat" size="9" value="${la}"><input class="ln" placeholder="lng" size="10" value="${ln}">
@@ -42,5 +42,18 @@ $("list").onchange=async e=>{if(!e.target.classList.contains("up")||!e.target.fi
  try{const url=await uploadFlyer(e.target.files[0]);const {error}=await sb.from("events").update({flyer_url:url}).eq("id",c.dataset.id);
   if(error)throw new Error("No se pudo guardar el flyer.");await removeFlyer(old)}catch(err){alert(err.message)}
  load()};
+$("purge").onclick=async()=>{
+ const hoy=new Date().toLocaleDateString("sv",{timeZone:"America/Bogota"});
+ const pasados=`end_date.lt.${hoy},and(end_date.is.null,date.lt.${hoy})`;
+ const {data,error}=await sb.from("events").select("name").or(pasados);
+ if(error)return alert("No se pudo consultar. Intenta de nuevo.");
+ if(!data.length)return alert("No hay eventos pasados.");
+ if(!confirm(`Se borrarán para siempre ${data.length} evento(s) que ya terminaron:\n\n${data.slice(0,15).map(e=>"• "+e.name).join("\n")}${data.length>15?"\n…":""}`))return;
+ $("purge").disabled=true;
+ const r=await sb.from("events").delete().or(pasados).select("flyer_url");
+ $("purge").disabled=false;
+ if(r.error)return alert("No se pudo borrar. Intenta de nuevo.");
+ for(const e of r.data)await removeFlyer(e.flyer_url);
+ alert(`Listo: ${r.data.length} evento(s) borrados.`);load()};
 show();
 </script></body></html>

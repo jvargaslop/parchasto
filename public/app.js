@@ -10,8 +10,11 @@ const pd = s => { const [y, m, d] = s.split("-"); return new Date(y, m - 1, d); 
 const fmt = (s, o = { weekday: "long", day: "numeric", month: "long" }) => pd(s).toLocaleDateString("es-CO", o);
 const short = s => fmt(s, { day: "numeric", month: "short" });
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-const money = p => p > 0 ? "$" + Number(p).toLocaleString("es-CO") : "Gratis";
+const money = p => p == null ? "Por confirmar" : p > 0 ? "$" + Number(p).toLocaleString("es-CO") : "Gratis";
 const hour = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ""); return m ? `${(m[1] % 12) || 12}:${m[2]} ${m[1] < 12 ? "a. m." : "p. m."}` : (t || "Por confirmar"); };
+const endOf = e => e.end_date || e.date;
+const dates = e => endOf(e) === e.date ? cap(fmt(e.date)) : `Del ${short(e.date)} al ${short(endOf(e))}`;
+const startFrom = e => e.date < iso() ? iso() : e.date; // los que ya empezaron cuentan como de hoy
 const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const flyerURL = e => /^(https:\/\/|data:image\/)/.test(e.flyer_url || "") ? e.flyer_url : null;
 const color = e => COLORS[Math.max(0, CATS.indexOf(e.category)) % COLORS.length];
@@ -49,7 +52,7 @@ async function load() {
   if (DEMO_MODE) { EV = demoEvents().map(geo); $("demo").hidden = false; }
   else {
     try {
-      const { data, error } = await sb.from("events").select("*").eq("status", "approved").gte("date", iso()).order("date").order("time");
+      const { data, error } = await sb.from("events").select("*").eq("status", "approved").or(`end_date.gte.${iso()},and(end_date.is.null,date.gte.${iso()})`).order("date").order("time");
       if (error) throw error;
       EV = data.map(geo);
     } catch { failed = true; }
@@ -61,11 +64,11 @@ async function load() {
 function list() {
   const q = norm(S.q.trim());
   return EV.filter(e =>
-    (!S.from || e.date >= S.from) && (!S.to || e.date <= S.to) &&
+    (!S.from || endOf(e) >= S.from) && (!S.to || e.date <= S.to) &&
     (!S.cats.size || S.cats.has(e.category)) && (!S.free || e.price == 0) &&
     (S.v !== "fav" || FAV.has(e.id)) &&
     (!q || norm(`${e.name} ${e.venue} ${e.category} ${e.description || ""}`).includes(q))
-  ).sort((a, b) => (S.pos ? (dist(a) ?? 1e9) - (dist(b) ?? 1e9) : 0) || (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+  ).sort((a, b) => (S.pos ? (dist(a) ?? 1e9) - (dist(b) ?? 1e9) : 0) || (startFrom(a) + (a.time || "")).localeCompare(startFrom(b) + (b.time || "")));
 }
 const activeCount = () => (S.from || S.to ? 1 : 0) + S.cats.size + (S.free ? 1 : 0);
 function resetFilters() { Object.assign(S, { q: "", from: "", to: "", free: false }); S.cats.clear(); $("q").value = ""; }
@@ -79,12 +82,18 @@ function art(e, extra = "") {
   return u ? `<img class="art" src="${esc(u)}" alt="" loading="lazy">` : `<div class="art auto" style="--c:${color(e)[0]};--dot:${color(e)[1]}">${extra}</div>`;
 }
 const heart = e => `<button type="button" class="heart" data-fav="${esc(e.id)}" aria-pressed="${FAV.has(e.id)}" aria-label="Guardar ${esc(e.name)}">${HEART}</button>`;
+function badge(e) {
+  const month = s => fmt(s, { month: "short" }).replace(".", ""), end = endOf(e);
+  if (end === e.date) return `<b>${pd(e.date).getDate()}</b><span>${month(e.date)}</span>`;
+  if (e.date < iso()) return `<b>${pd(end).getDate()}</b><span>hasta ${month(end)}</span>`;
+  return `<b>${pd(e.date).getDate()}-${pd(end).getDate()}</b><span>${month(end)}</span>`;
+}
 function card(e) {
   const d = dist(e);
   return `<article class="card"><a href="?evento=${encodeURIComponent(e.id)}" data-ev="${esc(e.id)}">
     ${art(e)}<div class="shade"></div>
-    <div class="date"><b>${pd(e.date).getDate()}</b><span>${fmt(e.date, { month: "short" }).replace(".", "")}</span></div>
-    <div class="price${e.price == 0 ? " free" : ""}">${money(e.price)}</div>
+    <div class="date">${badge(e)}</div>
+    ${e.price == null ? "" : `<div class="price${e.price == 0 ? " free" : ""}">${money(e.price)}</div>`}
     <div class="info"><div class="cat">${esc(e.category)}</div><h2>${esc(e.name)}</h2>
     <div class="where">${d != null ? d.toFixed(1) + " km, " : ""}${esc(e.venue)}</div></div></a>${heart(e)}</article>`;
 }
@@ -100,7 +109,7 @@ function calendar() {
   let h = `<div class="cal"><div class="mh"><button data-month="-1" aria-label="Mes anterior">‹</button>${cap(S.month.toLocaleDateString("es-CO", { month: "long", year: "numeric" }))}<button data-month="1" aria-label="Mes siguiente">›</button></div><div class="days">` + ["L", "M", "X", "J", "V", "S", "D"].map(d => `<b>${d}</b>`).join("") + "<div></div>".repeat(off);
   for (let d = 1; d <= n; d++) {
     const s = ymd(new Date(y, m, d));
-    h += `<button class="d${s === iso() ? " t" : ""}" data-day="${s}" aria-pressed="${S.from === s && S.to === s}" aria-label="${fmt(s)}">${d}${EV.some(e => e.date === s) ? "<i></i>" : ""}</button>`;
+    h += `<button class="d${s === iso() ? " t" : ""}" data-day="${s}" aria-pressed="${S.from === s && S.to === s}" aria-label="${fmt(s)}">${d}${EV.some(e => e.date <= s && s <= endOf(e)) ? "<i></i>" : ""}</button>`;
   }
   return h + "</div></div>";
 }
@@ -113,7 +122,7 @@ function makeMap(el, center, zoom) {
 const pin = (ll, fill = "#7657f6") => L.circleMarker(ll, { radius: 11, color: "#fff", weight: 2, fillColor: fill, fillOpacity: 1 });
 function drawMap(x) {
   map = makeMap("map", S.pos || CENTER, 14);
-  x.filter(e => e.lat != null).forEach(e => pin([e.lat, e.lng]).addTo(map).bindPopup(`<a href="?evento=${encodeURIComponent(e.id)}" data-ev="${esc(e.id)}"><b>${esc(e.name)}</b></a><br>${fmt(e.date)}<br>${esc(e.venue)}, ${money(e.price)}`));
+  x.filter(e => e.lat != null).forEach(e => pin([e.lat, e.lng]).addTo(map).bindPopup(`<a href="?evento=${encodeURIComponent(e.id)}" data-ev="${esc(e.id)}"><b>${esc(e.name)}</b></a><br>${dates(e)}<br>${esc(e.venue)}, ${money(e.price)}`));
   if (S.pos) pin(S.pos, "#c7ff55").addTo(map);
 }
 
@@ -144,18 +153,18 @@ function render() {
 /* ---------- página de cada evento ---------- */
 const link = e => `${location.origin}${location.pathname}?evento=${encodeURIComponent(e.id)}`;
 function gcal(e) {
-  const day = e.date.replaceAll("-", ""), m = /^(\d{2}):(\d{2})/.exec(e.time || "");
+  const day = e.date.replaceAll("-", ""), m = endOf(e) === e.date && /^(\d{2}):(\d{2})/.exec(e.time || "");
   let dates;
   if (m) {
     const start = pd(e.date); start.setHours(+m[1], +m[2]);
     const stamp = d => ymd(d).replaceAll("-", "") + "T" + String(d.getHours()).padStart(2, "0") + String(d.getMinutes()).padStart(2, "0") + "00";
     dates = stamp(start) + "/" + stamp(new Date(+start + 2 * 36e5));
-  } else { const next = pd(e.date); next.setDate(next.getDate() + 1); dates = day + "/" + ymd(next).replaceAll("-", ""); }
+  } else { const next = pd(endOf(e)); next.setDate(next.getDate() + 1); dates = day + "/" + ymd(next).replaceAll("-", ""); }
   return "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: e.name, dates, ctz: "America/Bogota", location: e.venue + ", Pasto", details: link(e) });
 }
 function detail(e) {
   const u = flyerURL(e), d = dist(e);
-  const wa = "https://wa.me/?text=" + encodeURIComponent(`📅 ${e.name}\n${fmt(e.date)}, ${hour(e.time)}\n📍 ${e.venue}, Pasto\n${money(e.price)}\n\n${link(e)}`);
+  const wa = "https://wa.me/?text=" + encodeURIComponent(`📅 ${e.name}\n${dates(e)}, ${hour(e.time)}\n📍 ${e.venue}, Pasto\n${money(e.price)}\n\n${link(e)}`);
   const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(e.lat != null ? `${e.lat},${e.lng}` : `${e.venue}, Pasto, Nariño`);
   const flyer = u
     ? `<button class="flyer" data-zoom="${esc(u)}" aria-label="Ver flyer en grande"><img class="backdrop" src="${esc(u)}" alt=""><img class="full" src="${esc(u)}" alt="Flyer de ${esc(e.name)}"><em>Ampliar</em></button>`
@@ -163,7 +172,7 @@ function detail(e) {
   const more = EV.filter(o => o.id !== e.id && o.category === e.category).slice(0, 4);
   return `<div class="ev"><button class="back" data-back>‹ Volver a los planes</button><div class="cols">${flyer}<div>
     <div class="cat">${esc(e.category)}</div><h1 tabindex="-1">${esc(e.name)}</h1>
-    <ul class="facts"><li><span>Fecha</span><b>${cap(fmt(e.date))}</b></li><li><span>Hora</span><b>${esc(hour(e.time))}</b></li>
+    <ul class="facts"><li><span>Fecha</span><b>${dates(e)}</b></li><li><span>Hora</span><b>${esc(hour(e.time))}</b></li>
     <li><span>Lugar</span><b>${esc(e.venue)}${d != null ? `, a ${d.toFixed(1)} km` : ""}</b></li><li><span>Entrada</span><b>${money(e.price)}</b></li></ul>
     ${e.description ? `<p class="desc">${esc(e.description)}</p>` : ""}
     <div class="evactions"><a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Compartir por WhatsApp</a>
@@ -269,6 +278,7 @@ $("f_i").onchange = preview;
 $("form").onsubmit = async ev => {
   ev.preventDefault();
   const name = $("f_n").value.trim();
+  if ($("f_e").value && $("f_e").value < $("f_d").value) return $("msg").textContent = "La fecha final no puede ser antes del inicio.";
   if (name.length < 3) return $("msg").textContent = "El nombre debe tener al menos 3 letras.";
   if (DEMO_MODE) return $("msg").textContent = "Conecta Supabase en config.js para recibir propuestas.";
   const row = {
@@ -279,6 +289,7 @@ $("form").onsubmit = async ev => {
   };
   $("send").disabled = true; $("send").textContent = "Enviando…"; $("msg").textContent = "";
   try {
+    if ($("f_e").value > row.date) row.end_date = $("f_e").value;
     const file = $("f_i").files[0];
     if (file) row.flyer_url = await uploadFlyer(file);
     const { error } = await sb.from("events").insert(row);

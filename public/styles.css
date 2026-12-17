@@ -11,8 +11,9 @@ svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-l
 
 .top{background:var(--graph);color:var(--ivory);padding-top:14px}
 .brandrow{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.brand{font:700 30px/1 var(--head);color:var(--ivory);text-decoration:none;letter-spacing:-.5px}
-.brand em{font-style:normal;color:var(--lime)}
+.brand{display:block;border-radius:8px}
+.brand img{display:block;height:68px;width:auto}
+#home{flex:none}
 .near{display:flex;align-items:center;gap:6px;background:#ffffff17;border:1px solid #ffffff40;color:#fff;border-radius:12px;padding:8px 12px;font-weight:600;font-size:14px}
 .near svg{width:18px;height:18px}
 .near[aria-pressed=true]{background:var(--lime);border-color:var(--lime);color:var(--night)}

@@ -2,6 +2,7 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Parchasto · Admin</title>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="icon.png">
 <style>
 body{margin:0;background:#111318;color:#f5f3ef;color-scheme:dark;font:15px/1.45 Inter,system-ui,sans-serif}.w{max-width:760px;margin:0 auto;padding:18px}
 h1{margin:0 0 12px;font-family:"Space Grotesk",system-ui,sans-serif}a{color:#c7ff55}.c{background:#292d36;border:1px solid #3d424e;border-radius:14px;padding:12px;margin-bottom:10px}
@@ -11,7 +12,7 @@ button.ok{background:#c7ff55;color:#111318}button.no{background:#b3402a}button.x
 .fl{display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap}.fl img{width:90px;border-radius:8px;display:block}
 .st{font-size:12px;padding:2px 8px;border-radius:99px;background:#c7ff55;color:#111318}
 </style></head><body><div class="w">
-<h1>Parchasto · Admin</h1>
+<img src="logo.png" alt="Parchasto" style="height:64px;display:block"><h1>Admin</h1>
 <div id="login" class="c"><input id="em" type="email" placeholder="correo"><input id="pw" type="password" placeholder="contraseña"><button id="go">Entrar</button><div class="m" id="err"></div></div>
 <div id="panel" style="display:none"><button class="x" id="out">Salir</button><select id="flt"><option value="pending">Pendientes</option><option value="approved">Aprobados</option><option value="rejected">Rechazados</option></select><div id="list"></div></div>
 </div>
